@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazdoor Hisaab — Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#172033;--muted:#667085;--brand:#1457d9;--line:#e4e8f0;--good:#087443;--bad:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#102a56;color:white;padding:18px 16px}header h1{font-size:21px;margin:0 0 4px}header p{margin:0;color:#d7e3ff;font-size:13px}
+main{max-width:1050px;margin:18px auto;padding:0 12px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #10182808}
+h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+label{display:block;font-size:13px;font-weight:600;margin:8px 0 5px}input,select,button{font:inherit}input,select{width:100%;padding:11px;border:1px solid #cfd6e2;border-radius:9px;background:#fff;color:var(--ink)}
+button{border:0;border-radius:9px;padding:11px 15px;background:var(--brand);color:white;font-weight:650;cursor:pointer;margin-top:10px}button.secondary{background:#eaf0ff;color:#1746a2}button.danger{background:#fff0ef;color:var(--bad)}button:disabled{opacity:.55;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.tabs{display:flex;gap:7px;overflow:auto;margin-bottom:14px}.tabs button{white-space:nowrap;margin:0}.tabs button.active{background:#102a56}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--muted);font-size:12px}
+.hidden{display:none!important}.status{padding:9px 11px;border-radius:9px;background:#eef4ff;color:#1849a9;margin:8px 0;font-size:13px}.status.error{background:#fff0ef;color:var(--bad)}.status.ok{background:#eaf8f0;color:var(--good)}
+.stat{font-size:22px;font-weight:750}.statbox{background:#f8faff;border:1px solid var(--line);border-radius:11px;padding:12px}.small{font-size:12px}.right{text-align:right}
+@media(max-width:600px){header h1{font-size:19px}.card{padding:13px}table{font-size:12px}th,td{padding:8px 4px}.hide-mobile{display:none}}
+</style></head>
+<body>
+<header><h1>मजदूर हाज़िरी और हिसाब</h1><p>Online • मोबाइल और कंप्यूटर दोनों पर</p></header>
+<main>
+<section id="auth" class="card">
+<h2>Login / नया अकाउंट</h2><p class="muted">अपना ईमेल और पासवर्ड डालें। पहली बार हैं तो “नया अकाउंट बनाएँ” चुनें।</p>
+<div class="grid"><div><label>ईमेल</label><input id="email" type="email" autocomplete="username" placeholder="आपका Gmail"></div><div><label>पासवर्ड</label><input id="password" type="password" autocomplete="current-password" placeholder="कम से कम 6 अक्षर"></div></div>
+<div class="row"><button id="loginBtn">Login करें</button><button class="secondary" id="signupBtn">नया अकाउंट बनाएँ</button></div><div id="authMsg" class="status">डेटा आपके Supabase अकाउंट में सुरक्षित रहेगा।</div>
+</section>
+<section id="app" class="hidden">
+<div class="card row"><div><b id="userLabel"></b><div class="muted">आपका ऑनलाइन मजदूर रजिस्टर</div></div><button class="secondary" id="refreshBtn">Refresh</button><button class="danger" id="logoutBtn">Logout</button></div>
+<nav class="tabs"><button class="active" data-tab="workers">मजदूर</button><button data-tab="attendance">हाज़िरी</button><button data-tab="payments">भुगतान / एडवांस</button><button data-tab="report">महीने का हिसाब</button></nav>
+<section id="workers" class="card panel"><h2>मजदूर जोड़ें</h2>
+<div class="grid"><div><label>मजदूर का नाम</label><input id="wName" placeholder="नाम"></div><div><label>मोबाइल (वैकल्पिक)</label><input id="wPhone" placeholder="मोबाइल नंबर"></div><div><label>दैनिक मजदूरी (₹)</label><input id="wWage" type="number" min="0" step="0.01" placeholder="जैसे 600"></div></div>
+<button id="addWorker">मजदूर सेव करें</button><div id="workersMsg" class="status hidden"></div>
+<h2 style="margin-top:22px">मजदूरों की सूची</h2><div id="workersList" class="muted">अभी कोई मजदूर नहीं।</div></section>
+<section id="attendance" class="card panel hidden"><h2>रोज़ की हाज़िरी</h2>
+<div class="grid"><div><label>मजदूर</label><select id="aWorker"></select></div><div><label>तारीख</label><input id="aDate" type="date"></div><div><label>हाज़िरी</label><select id="aStatus"><option value="present">Present — पूरी मजदूरी</option><option value="half_day">Half Day — आधी मजदूरी</option><option value="absent">Absent — शून्य</option></select></div></div>
+<button id="saveAttendance">हाज़िरी सेव करें</button><div id="attendanceMsg" class="status hidden"></div><p class="muted">एक मजदूर की एक तारीख की हाज़िरी दोबारा सेव करने पर पुरानी एंट्री अपडेट होगी।</p>
+<div id="attendanceList"></div></section>
+<section id="payments" class="card panel hidden"><h2>भुगतान या एडवांस दर्ज करें</h2>
+<div class="grid"><div><label>मजदूर</label><select id="pWorker"></select></div><div><label>तारीख</label><input id="pDate" type="date"></div><div><label>एंट्री का प्रकार</label><select id="pType"><option value="payment">मजदूरी का भुगतान</option><option value="advance">एडवांस</option></select></div><div><label>रकम (₹)</label><input id="pAmount" type="number" min="1" step="0.01"></div><div><label>नोट (वैकल्पिक)</label><input id="pNote" placeholder="जैसे नकद दिया"></div></div>
+<button id="savePayment">रकम सेव करें</button><div id="paymentsMsg" class="status hidden"></div><div id="paymentsList"></div></section>
+<section id="report" class="card panel hidden"><h2>महीने का हिसाब</h2><div class="row"><div><label>महीना</label><input id="month" type="month"></div><button id="loadReport">रिपोर्ट दिखाएँ</button></div><div id="reportBody" class="muted">महीना चुनकर रिपोर्ट दिखाएँ।</div></section>
+</section>
+<footer class="muted small" style="text-align:center;padding:10px 0 25px">अपने अकाउंट का पासवर्ड किसी से साझा न करें।</footer>
+</main>
+<script>
+const SUPABASE_URL = "https://kerqidpsyoljxjcdevrb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EYB74zHuwLxoA5iYgCg_kQ_uripfi_7";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let user=null, workers=[];
+const $=id=>document.getElementById(id);
+const today=new Date().toLocaleDateString('en-CA');
+$('aDate').value=today;$('pDate').value=today;$('month').value=today.slice(0,7);
+function msg(id,text,type=''){const e=$(id);e.textContent=text;e.className='status '+type;e.classList.remove('hidden')}
+function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function authAction(kind){const email=$('email').value.trim(),password=$('password').value;if(!email||password.length<6){msg('authMsg','सही ईमेल और कम से कम 6 अक्षर का पासवर्ड डालें।','error');return}
+let r=kind==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
+if(r.error){msg('authMsg',r.error.message,'error');return}
+if(kind==='signup'&&!r.data.session){msg('authMsg','अकाउंट बन गया। ईमेल में confirmation link खोलें, फिर Login करें।','ok');return}
+msg('authMsg','Login सफल।','ok');await startApp()}
+$('loginBtn').onclick=()=>authAction('login');$('signupBtn').onclick=()=>authAction('signup');
+async function startApp(){const {data}=await db.auth.getSession();user=data.session?.user||null;if(!user){$('auth').classList.remove('hidden');$('app').classList.add('hidden');return}
+$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('userLabel').textContent=user.email;await loadWorkers()}
+db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;if(user)startApp();else{$('auth').classList.remove('hidden');$('app').classList.add('hidden')}});
+$('logoutBtn').onclick=async()=>{await db.auth.signOut()};
+$('refreshBtn').onclick=loadWorkers;
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));if(b.dataset.tab==='payments')loadPayments();if(b.dataset.tab==='attendance')loadAttendance();if(b.dataset.tab==='report')loadReport()});
+async function loadWorkers(){let {data,error}=await db.from('workers').select('*').order('name');if(error){alert('मजदूर सूची नहीं मिली: '+error.message);return}workers=data||[];renderWorkers();fillSelects()}
+function renderWorkers(){if(!workers.length){$('workersList').innerHTML='<p class="muted">अभी कोई मजदूर नहीं। ऊपर से जोड़ें।</p>';return}
+$('workersList').innerHTML='<div style="overflow:auto"><table><thead><tr><th>नाम</th><th>मोबाइल</th><th>दैनिक मजदूरी</th><th></th></tr></thead><tbody>'+workers.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(w.phone||'—')}</td><td>${money(w.daily_wage)}</td><td><button class="danger" style="margin:0;padding:7px 9px" onclick="deleteWorker('${w.id}')">हटाएँ</button></td></tr>`).join('')+'</tbody></table></div>'}
+function fillSelects(){['aWorker','pWorker'].forEach(id=>$(id).innerHTML=workers.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')||'<option value="">पहले मजदूर जोड़ें</option>')}
+window.deleteWorker=async id=>{if(!confirm('इस मजदूर और उससे जुड़ा हिसाब हटाना है?'))return;let {error}=await db.from('workers').delete().eq('id',id);if(error)alert(error.message);else await loadWorkers()};
+$('addWorker').onclick=async()=>{let name=$('wName').value.trim(),wage=Number($('wWage').value);if(!name||!Number.isFinite(wage)||wage<0){msg('workersMsg','नाम और सही दैनिक मजदूरी भरें।','error');return}
+let {error}=await db.from('workers').insert({user_id:user.id,name,phone:$('wPhone').value.trim()||null,daily_wage:wage});if(error){msg('workersMsg',error.message,'error');return}$('wName').value='';$('wPhone').value='';$('wWage').value='';msg('workersMsg','मजदूर सेव हो गया।','ok');await loadWorkers()};
+$('saveAttendance').onclick=async()=>{let worker=workers.find(w=>w.id===$('aWorker').value);if(!worker){msg('attendanceMsg','पहले मजदूर जोड़ें।','error');return}let status=$('aStatus').value;let wage=Number(worker.daily_wage)*(status==='present'?1:status==='half_day'?.5:0);let row={user_id:user.id,worker_id:worker.id,work_date:$('aDate').value,status,wage_amount:wage};let {error}=await db.from('attendance').upsert(row,{onConflict:'worker_id,work_date'});if(error)msg('attendanceMsg',error.message,'error');else{msg('attendanceMsg','हाज़िरी सेव हो गई। मजदूरी: '+money(wage),'ok');loadAttendance()}};
+async function loadAttendance(){if(!workers.length){$('attendanceList').textContent='पहले मजदूर जोड़ें।';return}let {data,error}=await db.from('attendance').select('*,workers(name)').order('work_date',{ascending:false}).limit(30);if(error){$('attendanceList').textContent=error.message;return}$('attendanceList').innerHTML='<h2 style="margin-top:18px">हाल की हाज़िरी</h2><div style="overflow:auto"><table><tr><th>तारीख</th><th>मजदूर</th><th>स्थिति</th><th>रकम</th></tr>'+(data||[]).map(a=>`<tr><td>${a.work_date}</td><td>${esc(a.workers?.name)}</td><td>${a.status==='present'?'Present':a.status==='half_day'?'Half Day':'Absent'}</td><td>${money(a.wage_amount)}</td></tr>`).join('')+'</table></div>'}
+$('savePayment').onclick=async()=>{let amount=Number($('pAmount').value),wid=$('pWorker').value;if(!wid||!Number.isFinite(amount)||amount<=0){msg('paymentsMsg','मजदूर चुनें और सही रकम भरें।','error');return}let {error}=await db.from('payments').insert({user_id:user.id,worker_id:wid,entry_date:$('pDate').value,entry_type:$('pType').value,amount,note:$('pNote').value.trim()||null});if(error)msg('paymentsMsg',error.message,'error');else{$('pAmount').value='';$('pNote').value='';msg('paymentsMsg','एंट्री सेव हो गई।','ok');loadPayments()}};
+async function loadPayments(){let {data,error}=await db.from('payments').select('*,workers(name)').order('entry_date',{ascending:false}).limit(30);if(error){$('paymentsList').textContent=error.message;return}$('paymentsList').innerHTML='<h2 style="margin-top:18px">हाल की एंट्री</h2><div style="overflow:auto"><table><tr><th>तारीख</th><th>मजदूर</th><th>प्रकार</th><th>रकम</th><th>नोट</th></tr>'+(data||[]).map(p=>`<tr><td>${p.entry_date}</td><td>${esc(p.workers?.name)}</td><td>${p.entry_type==='payment'?'भुगतान':'एडवांस'}</td><td>${money(p.amount)}</td><td>${esc(p.note||'')}</td></tr>`).join('')+'</table></div>'}
+$('loadReport').onclick=loadReport;
+async function loadReport(){let m=$('month').value;if(!m||!user)return;let start=m+'-01',end=new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).toLocaleDateString('en-CA');
+let [ar,pr]=await Promise.all([db.from('attendance').select('worker_id,wage_amount,workers(name)').gte('work_date',start).lte('work_date',end),db.from('payments').select('worker_id,entry_type,amount,workers(name)').gte('entry_date',start).lte('entry_date',end)]);
+if(ar.error||pr.error){$('reportBody').textContent=ar.error?.message||pr.error?.message;return}
+let sums={};workers.forEach(w=>sums[w.id]={name:w.name,earned:0,paid:0,advance:0});
+(ar.data||[]).forEach(a=>{if(sums[a.worker_id])sums[a.worker_id].earned+=Number(a.wage_amount)});
+(pr.data||[]).forEach(p=>{if(sums[p.worker_id])sums[p.worker_id][p.entry_type==='payment'?'paid':'advance']+=Number(p.amount)});
+let vals=Object.values(sums),totalEarn=vals.reduce((s,x)=>s+x.earned,0),totalPaid=vals.reduce((s,x)=>s+x.paid+x.advance,0);
+$('reportBody').innerHTML=`<div class="grid"><div class="statbox"><div class="muted">कुल मजदूरी</div><div class="stat">${money(totalEarn)}</div></div><div class="statbox"><div class="muted">कुल भुगतान + एडवांस</div><div class="stat">${money(totalPaid)}</div></div><div class="statbox"><div class="muted">बाकी हिसाब</div><div class="stat">${money(totalEarn-totalPaid)}</div></div></div><div style="overflow:auto;margin-top:15px"><table><tr><th>मजदूर</th><th>कमाई</th><th>भुगतान</th><th>एडवांस</th><th>बाकी</th></tr>${vals.map(x=>`<tr><td>${esc(x.name)}</td><td>${money(x.earned)}</td><td>${money(x.paid)}</td><td>${money(x.advance)}</td><td><b>${money(x.earned-x.paid-x.advance)}</b></td></tr>`).join('')}</table></div><button class="secondary" id="csvBtn">CSV डाउनलोड</button>`;
+$('csvBtn').onclick=()=>{let rows=[['Worker','Earned','Payment','Advance','Balance'],...vals.map(x=>[x.name,x.earned,x.paid,x.advance,x.earned-x.paid-x.advance])];let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='mazdoor-report-'+m+'.csv';a.click();URL.revokeObjectURL(a.href)}};
+startApp();
+</script></body></html>
